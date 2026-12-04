@@ -5269,6 +5269,17 @@ status_t MPEG4Extractor::updateAudioTrackInfoFromESDS_MPEG4Audio(
         return OK;
     }
 
+    if (objectTypeIndication >= 0xA9 && objectTypeIndication <= 0xAB) {
+        // DTS (0xA9), DTS-HD High Resolution (0xAA) and Master Audio (0xAB) in an mp4a entry
+        if (mLastTrack == NULL)
+            return ERROR_MALFORMED;
+
+        AMediaFormat_setString(mLastTrack->meta, AMEDIAFORMAT_KEY_MIME,
+                objectTypeIndication == 0xA9 ? MEDIA_MIMETYPE_AUDIO_DTS
+                                             : MEDIA_MIMETYPE_AUDIO_DTS_HD);
+        return OK;
+    }
+
     if (mLastTrack != NULL) {
         uint32_t maxBitrate = 0;
         uint32_t avgBitrate = 0;
@@ -7486,7 +7497,7 @@ media_status_t MPEG4Source::fragmentedRead(
 
     if (!mIsAVC && !mIsHEVC && !mIsVVC && !(mIsDolbyVision && mNALLengthSize)) {
         if (newBuffer) {
-            if (!isInRange((size_t)0u, mBuffer->size(), size)) {
+            if (!isInRange((size_t)0u, mBuffer->size() + 1, size)) {
                 mBuffer->release();
                 mBuffer = NULL;
 
@@ -7549,7 +7560,7 @@ media_status_t MPEG4Source::fragmentedRead(
         bool isMalFormed = false;
         int32_t max_size;
         if (!AMediaFormat_getInt32(mFormat, AMEDIAFORMAT_KEY_MAX_INPUT_SIZE, &max_size)
-                || !isInRange((size_t)0u, (size_t)max_size, size)) {
+                || !isInRange((size_t)0u, (size_t)max_size + 1, size)) {
             isMalFormed = true;
         } else {
             data = mSrcBuffer;
